@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"crypto/subtle"
 	"net/http"
 	"qq-bot-backend/internal/service"
@@ -32,6 +33,36 @@ var (
 		},
 	}
 )
+
+// connectionRegistration serializes asynchronous login discovery with disconnect.
+// Once closed, a delayed login response must never register a dead connection.
+type connectionRegistration struct {
+	mu     sync.Mutex
+	closed bool
+	leave  func()
+}
+
+func (r *connectionRegistration) join(register func() func()) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return false
+	}
+	r.leave = register()
+	return true
+}
+
+func (r *connectionRegistration) close() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return
+	}
+	r.closed = true
+	if r.leave != nil {
+		r.leave()
+	}
+}
 
 func (c *cBot) Websocket(r *ghttp.Request) {
 	ctx := r.Context()
@@ -85,43 +116,46 @@ func (c *cBot) Websocket(r *ghttp.Request) {
 		return
 	}
 	defer conn.Close()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	g.Log().Info(ctx, tokenName+" connected")
 	// context 携带 WebSocket 对象
 	ctx = service.Bot().CtxWithWebSocket(ctx, conn)
 	// 并发 ws 写锁
 	ctx = service.Bot().CtxNewWebSocketMutex(ctx)
 
-	waitJoin := make(chan struct{})
-	go func() {
-		<-waitJoin
-
-		// 加入连接
-		if botId == 0 {
-			var err error
-			botId, _, err = service.Bot().GetLoginInfo(ctx)
-			if err != nil {
-				g.Log().Warning(ctx, err)
-			}
-		}
-		if botId != 0 {
-			service.Bot().JoinConnection(ctx, botId)
-			g.Log().Info(ctx, tokenName+"("+gconv.String(botId)+") joined connection")
-		}
-	}()
+	var registration connectionRegistration
+	defer registration.close()
 
 	spanEnd()
-	close(waitJoin)
+	// Login discovery needs the read loop to receive its echo. Keep botId local
+	// to this goroutine and serialize registration with handler teardown.
+	go func(id int64) {
+		if id == 0 {
+			var err error
+			id, _, err = service.Bot().GetLoginInfo(ctx)
+			if err != nil {
+				g.Log().Warning(ctx, err)
+				return
+			}
+		}
+		if id != 0 {
+			registration.join(func() func() {
+				leave := service.Bot().JoinConnection(ctx, id)
+				g.Log().Info(ctx, tokenName+"("+gconv.String(id)+") joined connection")
+				return func() {
+					leave()
+					g.Log().Info(ctx, tokenName+"("+gconv.String(id)+") left connection")
+				}
+			})
+		}
+	}(botId)
 
 	// 消息循环
 	for {
 		var bytes []byte
 		_, bytes, err = conn.ReadMessage()
 		if err != nil {
-			// 离开连接
-			if botId != 0 {
-				service.Bot().LeaveConnection(botId)
-				g.Log().Info(ctx, tokenName+"("+gconv.String(botId)+") left connection")
-			}
 			g.Log().Info(ctx, tokenName+" disconnected")
 			break
 		}

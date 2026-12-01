@@ -20,8 +20,9 @@ type (
 		CloneReqNode(ctx context.Context) *ast.Node
 		MessageToNodes(userId int64, nickname string, message string) []map[string]any
 		Process(ctx context.Context, rawJSON []byte, nextProcess func(ctx context.Context))
-		JoinConnection(ctx context.Context, key int64)
-		LeaveConnection(key int64)
+		// JoinConnection returns a cleanup function scoped to this registration. An old
+		// connection must not remove a newer registration, even if they share a context.
+		JoinConnection(ctx context.Context, key int64) (leave func())
 		LoadConnection(key int64) context.Context
 		CacheMessageContext(ctx context.Context, nextMessageId int64) error
 		GetCachedMessageContext(ctx context.Context) (nextMessageIds []int64, err error)
