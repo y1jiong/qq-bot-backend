@@ -36,8 +36,10 @@ func (s *sCrontab) ShowReturnRes(ctx context.Context, creatorId int64) (retMsg s
 }
 
 func (s *sCrontab) QueryReturnRes(ctx context.Context, name string, creatorId int64) (retMsg string) {
-	var task *entity.Crontab
+	return queryReturnRes(ctx, name, creatorId, queryCrontabByName)
+}
 
+func queryCrontabByName(ctx context.Context, name string, creatorId int64) (task *entity.Crontab, err error) {
 	q := dao.Crontab.Ctx(ctx).
 		Fields(
 			dao.Crontab.Columns().Name,
@@ -51,9 +53,21 @@ func (s *sCrontab) QueryReturnRes(ctx context.Context, name string, creatorId in
 	if creatorId != 0 {
 		q = q.Where(dao.Crontab.Columns().CreatorId, creatorId)
 	}
-	if err := q.Scan(&task); err != nil {
+	err = q.Scan(&task)
+	return
+}
+
+// queryReturnRes keeps the not-found and error paths testable without a database.
+func queryReturnRes(ctx context.Context, name string, creatorId int64,
+	query func(context.Context, string, int64) (*entity.Crontab, error),
+) (retMsg string) {
+	task, err := query(ctx, name, creatorId)
+	if err != nil {
 		g.Log().Error(ctx, err)
 		return
+	}
+	if task == nil {
+		return "未找到任务"
 	}
 
 	retMsg = dao.Crontab.Columns().Name + ": " + task.Name + "\n" +
