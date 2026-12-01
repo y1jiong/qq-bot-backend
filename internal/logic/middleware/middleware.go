@@ -4,12 +4,12 @@ import (
 	"net/http"
 	"qq-bot-backend/internal/consts"
 	"qq-bot-backend/internal/service"
+	"qq-bot-backend/utility"
 	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
-	"github.com/gogf/gf/v2/os/gcache"
 )
 
 type sMiddleware struct{}
@@ -33,23 +33,8 @@ func (s *sMiddleware) ErrCodeToHttpStatus(r *ghttp.Request) {
 }
 
 func (s *sMiddleware) RateLimit(r *ghttp.Request) {
-	cacheKey := "RateLimit_" + r.GetRemoteIp()
-
-	// Rate Limit
-	timesVar, err := gcache.GetOrSet(r.Context(), cacheKey, 1, time.Minute)
-	if err != nil {
-		r.SetError(err)
-		return
-	}
-
-	times := timesVar.Int()
-
-	if _, _, err = gcache.Update(r.Context(), cacheKey, times+1); err != nil {
-		r.SetError(err)
-		return
-	}
-
-	if times > 5*consts.MaxSendMessageCount {
+	if limited, _ := utility.AutoLimit(r.Context(), "middleware_rate_limit", r.GetRemoteIp(),
+		5*consts.MaxSendMessageCount, time.Minute); limited {
 		r.Response.WriteHeader(http.StatusTooManyRequests)
 		return
 	}
