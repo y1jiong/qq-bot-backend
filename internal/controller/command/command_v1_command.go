@@ -82,9 +82,11 @@ func (c *ControllerV1) Command(ctx context.Context, req *v1.CommandReq) (res *v1
 	}
 	// 初始化内部请求
 	innerReq := struct {
+		SelfId  int64 `json:"self_id"`
 		UserId  int64 `json:"user_id"`
 		GroupId int64 `json:"group_id"`
 	}{
+		SelfId:  botId,
 		UserId:  ownerId,
 		GroupId: req.GroupId,
 	}
