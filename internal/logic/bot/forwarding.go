@@ -41,7 +41,7 @@ func (s *sBot) Forward(ctx context.Context, url, key string) (err error) {
 		return
 	}
 
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 	if err != nil {
 		return
 	}

@@ -90,7 +90,7 @@ func (s *sUtil) ocr(ctx context.Context, url string, req *ocrReq) (respObj *ocrR
 		return nil, err
 	}
 
-	request, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(payload))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +135,7 @@ func (s *sUtil) httpGetQQImage(ctx context.Context, url string) (respBody []byte
 		}
 	}()
 
-	req, err := http.NewRequest(http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}

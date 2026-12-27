@@ -34,11 +34,11 @@ func (s *sProcess) IsBotProcessEnabled() bool {
 }
 
 func (s *sProcess) PauseBotProcess() bool {
-	return atomic.CompareAndSwapInt32(&botProcessState, botProcessState, disabled)
+	return atomic.CompareAndSwapInt32(&botProcessState, enabled, disabled)
 }
 
 func (s *sProcess) ContinueBotProcess() bool {
-	return atomic.CompareAndSwapInt32(&botProcessState, botProcessState, enabled)
+	return atomic.CompareAndSwapInt32(&botProcessState, disabled, enabled)
 }
 
 func (s *sProcess) Process(ctx context.Context) {

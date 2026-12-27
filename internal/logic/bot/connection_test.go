@@ -9,10 +9,8 @@ import (
 func TestConnectionCleanupOnlyRemovesOwnRegistration(t *testing.T) {
 	s := New()
 	const id int64 = -101
-	oldCtx, cancelOld := context.WithCancel(context.Background())
-	defer cancelOld()
-	newCtx, cancelNew := context.WithCancel(context.Background())
-	defer cancelNew()
+	oldCtx := t.Context()
+	newCtx := t.Context()
 	leaveOld := s.JoinConnection(oldCtx, id)
 	leaveNew := s.JoinConnection(newCtx, id)
 	defer leaveNew()
